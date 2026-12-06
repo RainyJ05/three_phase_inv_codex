@@ -18,7 +18,7 @@
                                          (2.0f * (float32_t)myEPWM1_TBPRD))
 #define OPEN_LOOP_UPDATE_FREQ_HZ        (2.0f * OPEN_LOOP_PWM_FREQ_HZ)
 #define OPEN_LOOP_OUTPUT_FREQ_HZ        50.0f
-#define OPEN_LOOP_VBUS_V                48.0f
+#define OPEN_LOOP_VBUS_V                24.0f
 #define OPEN_LOOP_TWO_PI                6.28318530717958647692f
 
 #if OPEN_LOOP_MODULATION == OPEN_LOOP_MODULATION_SPWM
