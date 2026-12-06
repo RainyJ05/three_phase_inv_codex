@@ -1,0 +1,22 @@
+# CCS 编译输出和中间文件
+*.obj
+*.out
+*.map
+*.d
+*.d_raw
+*.xml
+*.log
+*.tmp
+*.bak
+*.asv
+
+# Simulink/模型缓存文件
+*.slxc
+slprj/
+
+# 本地工作区缓存
+.metadata/
+RemoteSystemsTempFiles/
+
+# C2000Ware 预编译库
+*.lib

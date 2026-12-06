@@ -1,0 +1,232 @@
+/**
+ * These arguments were used when this file was generated. They will be automatically applied on subsequent loads
+ * via the GUI or CLI. Run CLI with '--help' for additional information on how to override these arguments.
+ * @cliArgs --device "F28003x" --part "F28003x_100PZ" --package "100PZ" --context "system" --product "C2000WARE@5.02.00.00"
+ * @v2CliArgs --device "TMS320F280039C" --package "100PZ" --context "system" --product "C2000WARE@5.02.00.00"
+ * @versions {"tool":"1.21.0+3721"}
+ */
+
+/**
+ * Import the modules used in this configuration.
+ */
+const adc       = scripting.addModule("/driverlib/adc.js", {}, false);
+const adc1      = adc.addInstance();
+const adc2      = adc.addInstance();
+const adc3      = adc.addInstance();
+const cputimer  = scripting.addModule("/driverlib/cputimer.js", {}, false);
+const cputimer1 = cputimer.addInstance();
+const epwm      = scripting.addModule("/driverlib/epwm.js", {}, false);
+const epwm1     = epwm.addInstance();
+const epwm2     = epwm.addInstance();
+const epwm3     = epwm.addInstance();
+const gpio      = scripting.addModule("/driverlib/gpio.js", {}, false);
+const gpio1     = gpio.addInstance();
+const gpio2     = gpio.addInstance();
+const gpio3     = gpio.addInstance();
+const gpio4     = gpio.addInstance();
+const gpio5     = gpio.addInstance();
+const gpio6     = gpio.addInstance();
+
+/**
+ * Write custom configuration values to the imported modules.
+ */
+adc1.$name                       = "myADCA";
+adc1.adcClockPrescaler           = "ADC_CLK_DIV_2_0";
+adc1.enabledSOCs                 = ["ADC_SOC_NUMBER0","ADC_SOC_NUMBER1","ADC_SOC_NUMBER2"];
+adc1.soc0Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc1.soc0UseSampleTimeCalculator = true;
+adc1.soc0SampleWindow            = 10;
+adc1.soc1Channel                 = "ADC_CH_ADCIN1";
+adc1.soc1Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc1.soc1SampleWindow            = 10;
+adc1.soc2Channel                 = "ADC_CH_ADCIN2";
+adc1.soc2Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc1.soc2SampleWindow            = 10;
+adc1.interruptPulseMode          = "ADC_PULSE_END_OF_CONV";
+adc1.enabledInts                 = ["ADC_INT_NUMBER1"];
+adc1.enableInterrupt1            = true;
+adc1.interrupt1SOCSource         = "ADC_SOC_NUMBER2";
+adc1.registerInterrupts          = ["1"];
+adc1.useInterrupts               = false;
+
+adc2.$name                       = "myADCB";
+adc2.adcBase                     = "ADCB_BASE";
+adc2.adcClockPrescaler           = "ADC_CLK_DIV_2_0";
+adc2.enabledSOCs                 = ["ADC_SOC_NUMBER0","ADC_SOC_NUMBER1","ADC_SOC_NUMBER2","ADC_SOC_NUMBER3"];
+adc2.soc0Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc2.soc0UseSampleTimeCalculator = true;
+adc2.soc0InputResistance         = 100;
+adc2.soc0InputCapacitance        = 1000;
+adc2.soc0SampleWindow            = 50;
+adc2.soc1Channel                 = "ADC_CH_ADCIN1";
+adc2.soc1Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc2.soc1SampleWindow            = 50;
+adc2.soc2Channel                 = "ADC_CH_ADCIN2";
+adc2.soc2SampleWindow            = 50;
+adc2.soc3Channel                 = "ADC_CH_ADCIN3";
+adc2.soc3SampleWindow            = 50;
+adc2.interruptPulseMode          = "ADC_PULSE_END_OF_CONV";
+adc2.enabledInts                 = ["ADC_INT_NUMBER1"];
+adc2.interrupt1SOCSource         = "ADC_SOC_NUMBER3";
+adc2.registerInterrupts          = ["1"];
+adc2.enableInterrupt1            = true;
+adc2.soc2Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc2.soc3Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
+adc2.adcInt1.enableInterrupt     = true;
+
+adc3.$name             = "myADCC";
+adc3.adcBase           = "ADCC_BASE";
+adc3.adcClockPrescaler = "ADC_CLK_DIV_2_0";
+adc3.enabledSOCs       = ["ADC_SOC_NUMBER0"];
+adc3.soc0SampleWindow  = 50;
+adc3.soc0Trigger       = "ADC_TRIGGER_EPWM1_SOCA";
+
+const analog  = scripting.addModule("/driverlib/analog.js", {}, false);
+const analog1 = analog.addInstance({}, false);
+analog1.$name = "myANALOGPinMux0";
+adc1.analog   = analog1;
+adc2.analog   = analog1;
+adc3.analog   = analog1;
+
+const multiplier1         = system.clockTree["PLL_IMULT"];
+multiplier1.multiplyValue = 12;
+
+const mux3       = system.clockTree["OSCCLKSRCSEL"];
+mux3.inputSelect = "X1_XTAL";
+
+cputimer1.$name                    = "myCPUTIMER0";
+cputimer1.timerPeriod              = 59999;
+cputimer1.timerPrescaler           = 1;
+cputimer1.enableInterrupt          = true;
+cputimer1.registerInterrupts       = true;
+cputimer1.startTimer               = true;
+cputimer1.timerInt.enableInterrupt = true;
+
+epwm1.$name                                                      = "myEPWM1";
+epwm1.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
+epwm1.epwmTimebase_period                                        = 2999;
+epwm1.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
+epwm1.epwmTimebase_forceSyncPulse                                = true;
+epwm1.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
+epwm1.epwmDeadband_polarityFED                                   = "EPWM_DB_POLARITY_ACTIVE_LOW";
+epwm1.epwmDeadband_enableRED                                     = true;
+epwm1.epwmDeadband_enableFED                                     = true;
+epwm1.epwmDeadband_delayRED                                      = 12;
+epwm1.epwmDeadband_delayFED                                      = 12;
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZA                      = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZB                      = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm1.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_UP_CMPA   = "EPWM_AQ_OUTPUT_HIGH";
+epwm1.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_DOWN_CMPA = "EPWM_AQ_OUTPUT_LOW";
+epwm1.epwmEventTrigger_EPWM_SOC_A_triggerEnable                  = true;
+epwm1.epwmEventTrigger_EPWM_SOC_A_triggerSource                  = "EPWM_SOC_TBCTR_ZERO_OR_PERIOD";
+epwm1.epwmEventTrigger_EPWM_SOC_A_triggerEventPrescalar          = "1";
+epwm1.epwmCounterCompare_cmpA                                    = 1499;
+epwm1.epwm.$assign                                               = "EPWM1";
+epwm1.epwm.epwm_aPin.$assign                                     = "GPIO0";
+epwm1.epwm.epwm_bPin.$assign                                     = "GPIO1";
+
+epwm2.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
+epwm2.epwmTimebase_period                                        = 2999;
+epwm2.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
+epwm2.epwmDeadband_polarityFED                                   = "EPWM_DB_POLARITY_ACTIVE_LOW";
+epwm2.epwmDeadband_enableRED                                     = true;
+epwm2.epwmDeadband_enableFED                                     = true;
+epwm2.epwmDeadband_delayRED                                      = 12;
+epwm2.epwmDeadband_delayFED                                      = 12;
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZA                      = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZB                      = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm2.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_UP_CMPA   = "EPWM_AQ_OUTPUT_HIGH";
+epwm2.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_DOWN_CMPA = "EPWM_AQ_OUTPUT_LOW";
+epwm2.$name                                                      = "myEPWM2";
+epwm2.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
+epwm2.epwmCounterCompare_cmpA                                    = 1499;
+epwm2.epwm.$assign                                               = "EPWM2";
+epwm2.epwm.epwm_aPin.$assign                                     = "GPIO2";
+epwm2.epwm.epwm_bPin.$assign                                     = "GPIO3";
+
+epwm3.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
+epwm3.epwmTimebase_period                                        = 2999;
+epwm3.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
+epwm3.epwmTimebase_forceSyncPulse                                = true;
+epwm3.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
+epwm3.epwmDeadband_polarityFED                                   = "EPWM_DB_POLARITY_ACTIVE_LOW";
+epwm3.epwmDeadband_enableRED                                     = true;
+epwm3.epwmDeadband_enableFED                                     = true;
+epwm3.epwmDeadband_delayRED                                      = 12;
+epwm3.epwmDeadband_delayFED                                      = 12;
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZA                      = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_TZB                      = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCAEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT1                  = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmTripZone_EPWM_TZ_ACTION_EVENT_DCBEVT2                  = "EPWM_TZ_ACTION_LOW";
+epwm3.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_UP_CMPA   = "EPWM_AQ_OUTPUT_HIGH";
+epwm3.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_DOWN_CMPA = "EPWM_AQ_OUTPUT_LOW";
+epwm3.$name                                                      = "myEPWM3";
+epwm3.epwmCounterCompare_cmpA                                    = 1499;
+epwm3.epwm.$assign                                               = "EPWM3";
+epwm3.epwm.epwm_aPin.$assign                                     = "GPIO4";
+epwm3.epwm.epwm_bPin.$assign                                     = "GPIO5";
+
+gpio1.$name           = "TEST_GPIO";
+gpio1.direction       = "GPIO_DIR_MODE_OUT";
+gpio1.gpioPin.$assign = "GPIO50";
+
+gpio2.$name           = "LED0";
+gpio2.direction       = "GPIO_DIR_MODE_OUT";
+gpio2.padConfig       = "OD_PULLUP";
+gpio2.gpioPin.$assign = "GPIO31";
+
+gpio3.$name           = "LED1";
+gpio3.direction       = "GPIO_DIR_MODE_OUT";
+gpio3.padConfig       = "OD_PULLUP";
+gpio3.gpioPin.$assign = "GPIO34";
+
+gpio4.$name           = "KEY0";
+gpio4.gpioPin.$assign = "GPIO57";
+
+gpio5.$name           = "KEY1";
+gpio5.gpioPin.$assign = "GPIO58";
+
+gpio6.$name           = "KEY2";
+gpio6.gpioPin.$assign = "GPIO59";
+
+/**
+ * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future
+ * version of the tool will not impact the pinmux you originally saw.  These lines can be completely deleted in order to
+ * re-solve from scratch.
+ */
+analog1.analog.$suggestSolution                           = "ANALOG";
+analog1.analog["a0/b15/c15/daca_outPin"].$suggestSolution = "A0/B15/C15/DACA_OUT";
+analog1.analog["a1/b7/dacb_outPin"].$suggestSolution      = "A1/B7/DACB_OUT";
+analog1.analog["a10/b1/c10Pin"].$suggestSolution          = "A10/B1/C10";
+analog1.analog["a11/b10/c0Pin"].$suggestSolution          = "A11/B10/C0";
+analog1.analog["a12, c5Pin"].$suggestSolution             = "A12, C5";
+analog1.analog["a14/b14/c4Pin"].$suggestSolution          = "A14/B14/C4";
+analog1.analog["a2/b6/c9Pin"].$suggestSolution            = "A2/B6/C9";
+analog1.analog["a3, c7/b9Pin"].$suggestSolution           = "A3, C7/B9";
+analog1.analog["a4/b8Pin"].$suggestSolution               = "A4/B8";
+analog1.analog.a5Pin.$suggestSolution                     = "A5";
+analog1.analog.a6Pin.$suggestSolution                     = "A6";
+analog1.analog.a8Pin.$suggestSolution                     = "A8";
+analog1.analog.a9Pin.$suggestSolution                     = "A9";
+analog1.analog["b0/c11Pin"].$suggestSolution              = "B0/C11";
+analog1.analog.b11Pin.$suggestSolution                    = "B11";
+analog1.analog["b11, gpio21Pin"].$suggestSolution         = "B11, GPIO21";
+analog1.analog["b2/c6Pin"].$suggestSolution               = "B2/C6";
+analog1.analog["b3/vdacPin"].$suggestSolution             = "B3/VDAC";
+analog1.analog["b4/c8Pin"].$suggestSolution               = "B4/C8";
+analog1.analog.b5Pin.$suggestSolution                     = "B5";
+analog1.analog["b5, gpio20Pin"].$suggestSolution          = "B5, GPIO20";
+analog1.analog.c1Pin.$suggestSolution                     = "C1";
+analog1.analog.c14Pin.$suggestSolution                    = "C14";
+analog1.analog["c2/b12Pin"].$suggestSolution              = "C2/B12";
+analog1.analog["c3/a7Pin"].$suggestSolution               = "C3/A7";
