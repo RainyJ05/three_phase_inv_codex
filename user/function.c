@@ -127,19 +127,12 @@ bool Control_CLAIsBusy(void)
 
 void Control_SubmitSample(bool valid)
 {
-    // 先查待执行标志，再查运行标志，覆盖任务刚刚开始的情况。
-    bool busy = Control_CLAIsBusy();
-    sampleValid = valid && !busy;
+    // 调用者在写共享采样缓冲区前已检查 CLA 空闲。
+    sampleValid = valid;
     if(!sampleValid)
     {
         startRequested = false;
         if(WaveOutputFlag) EPWM_OutputDisable();
-        if(busy)
-        {
-            ClaTaskOverrunCount++;
-            neutralSubmitted = false;
-            return;
-        }
     }
 
     // 首次启动先提交中性占空比，下一帧确认任务正常后再解除封锁。
