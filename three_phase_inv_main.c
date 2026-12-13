@@ -42,6 +42,7 @@
 #include "adc_timing_check.h"
 
 uint8_t KeyNum = 0U;
+// AdcResult 保存原始 12 位码，AdcConvert 保存已经换算的工程量。
 volatile uint16_t AdcResult[10] = {0U};
 volatile float32_t AdcConvert[9] = {0.0f};
 static volatile uint16_t sampleSequence;
@@ -62,6 +63,7 @@ void main(void)
     uint16_t lastFrame = 0U;
     uint16_t sequence;
 
+    // 先停 ePWM 时基，避免外设还未配置就产生采样和 PWM。
     Device_init();
     Device_initGPIO();
     Interrupt_initModule();
@@ -69,6 +71,7 @@ void main(void)
 
     SysCtl_disablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
     Board_init();
+    // 配置 CLA、SCI 和输出封锁。启动时功率桥保持关闭。
     Control_CLAInit();
     VOFA_Init();
 
@@ -83,6 +86,7 @@ void main(void)
 
     while(1)
     {
+        // 主循环处理低优先级通信，控制环在 ADC ISR/CLA 中运行。
         SerialControl_Poll();
         KeyNum = Key_GetNum();
         if(KeyNum == 1U) Control_SetEnabled(!WaveOutputFlag);
@@ -124,6 +128,7 @@ __interrupt void INT_myADCB_1_ISR(void)
 
     GPIO_togglePin(TEST_GPIO);
 
+    // ADCB SOC3 的中断说明本轮 ADCB 序列已完成。
     AdcResult[0] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER0); // IA
     AdcResult[1] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER1); // IB
     AdcResult[2] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER2); // IC
@@ -135,11 +140,12 @@ __interrupt void INT_myADCB_1_ISR(void)
     AdcResult[8] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER1); // VDC
     AdcResult[9] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER2); // IDC
 
-    AdcConvert[0] = ((float32_t)AdcResult[0] - CURRENT_ZERO) * CURRENT_A_LSB;
-    AdcConvert[1] = ((float32_t)AdcResult[1] - CURRENT_ZERO) * CURRENT_A_LSB;
-    AdcConvert[2] = ((float32_t)AdcResult[2] - CURRENT_ZERO) * CURRENT_A_LSB;
-    AdcConvert[3] = ((float32_t)AdcResult[3] - (float32_t)AdcResult[4]) * LINE_V_LSB;
-    AdcConvert[4] = ((float32_t)AdcResult[5] - (float32_t)AdcResult[6]) * LINE_V_LSB;
+    // 先把 ADC 码转换成安培/伏特，再交给 CLA。
+    AdcConvert[0] = ((float32_t)AdcResult[0] - CURRENT_ZERO) * CURRENT_A_LSB; // 实际IA
+    AdcConvert[1] = ((float32_t)AdcResult[1] - CURRENT_ZERO) * CURRENT_A_LSB; // 实际IB
+    AdcConvert[2] = ((float32_t)AdcResult[2] - CURRENT_ZERO) * CURRENT_A_LSB; // 实际IC
+    AdcConvert[3] = ((float32_t)AdcResult[3] - (float32_t)AdcResult[4]) * LINE_V_LSB; // 实际VAB
+    AdcConvert[4] = ((float32_t)AdcResult[5] - (float32_t)AdcResult[6]) * LINE_V_LSB; // 实际VBC
     AdcConvert[8] = (float32_t)AdcResult[8] * BUS_V_LSB;
 
     vAB = AdcConvert[3];
@@ -150,6 +156,7 @@ __interrupt void INT_myADCB_1_ISR(void)
     AdcConvert[7] = (vCA - vBC) / 3.0f;        // VCN
 
     sampleSequence++;
+    // ADCINT 溢出表示中断处理不够快，SOC 溢出表示新的采样请求未及时接收。
     AdcBusFault = (AdcResult[8] >= 4095U) || (AdcConvert[8] < CONTROL_MIN_VBUS_V);
     ADC_clearInterruptStatus(myADCB_BASE, ADC_INT_NUMBER1);
     adcOverflow = ADC_getInterruptOverflowStatus(myADCB_BASE, ADC_INT_NUMBER1);
@@ -171,6 +178,7 @@ __interrupt void INT_myADCB_1_ISR(void)
         HWREGH(myADCC_BASE + ADC_O_SOCOVFCLR1) = overflowC;
         adcOverflow = true;
     }
+    // 保护有效时才把这一帧提交给 CLA。
     Control_SubmitSample(AdcConvert, !AdcBusFault && !adcOverflow);
     Interrupt_clearACKGroup(INTERRUPT_ACK_GROUP1);
     GPIO_togglePin(TEST_GPIO);
