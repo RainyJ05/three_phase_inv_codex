@@ -24,6 +24,7 @@ static char SerialControl_ToUpper(char value)
 
 static bool SerialControl_ParseFloat(const char *text, float32_t maximum, float32_t *value)
 {
+    // 这里使用小型解析器，避免在实时工程中引入 printf/scanf。
     float32_t parsed = 0.0f;
     float32_t fractionScale = 0.1f;
     bool hasDigit = false;
@@ -74,6 +75,7 @@ static void SerialControl_Execute(char *line)
     char *separator;
     float32_t value;
 
+    // 命令统一转成大写，后面的比较就不区分大小写。
     while(*argument != '\0')
     {
         *argument = SerialControl_ToUpper(*argument);
@@ -93,6 +95,7 @@ static void SerialControl_Execute(char *line)
         while((*separator == ' ') || (*separator == '\t')) separator++;
     }
 
+    // 一行只执行一个命令，设置值先写入 CPU 请求变量。
     if(strcmp(command, "MODE") == 0)
     {
         if(strcmp(separator, "OPEN") == 0) Control_SetMode(CONTROL_LOOP_OPEN);
@@ -125,6 +128,7 @@ void SerialControl_Poll(void)
 
     while(VOFA_ReadByte(&data))
     {
+        // RX ISR 只搬运字节，协议解析放在主循环。
         if((data == '\r') || (data == '\n'))
         {
             if((commandLength != 0U) && !discardCommand)
@@ -146,6 +150,7 @@ void SerialControl_Poll(void)
         }
         else
         {
+            // 行过长或含非法字符时，丢弃到下一次换行。
             commandLength = 0U;
             discardCommand = true;
         }

@@ -8,6 +8,7 @@ extern volatile bool WaveOutputFlag;
 extern volatile uint32_t ClaTaskOverrunCount;
 
 void Control_CLAInit(void);
+// 下面四个接口只更新 CPU 侧请求或启动条件。
 void Control_SetMode(ControlLoopMode_t mode);
 void Control_SetVoltage(float32_t volts);
 void Control_SetCurrent(float32_t amps);

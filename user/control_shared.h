@@ -34,6 +34,7 @@ typedef enum
 // CPU 与 CLA 之间通过共享 LS RAM 交换采样、参数和控制状态。
 typedef struct
 {
+    // CPU 写入的采样值。
     float32_t ia;
     float32_t ib;
     float32_t ic;
@@ -41,13 +42,14 @@ typedef struct
     float32_t vb;
     float32_t vc;
     float32_t vbus;
+    // CPU 写入的设定值和状态请求。
     float32_t voltageRefRms;
     float32_t currentCommandRms;
     uint16_t mode;
     uint16_t outputEnabled;
     uint16_t resetRequest;
     uint16_t reserved;  // 显式对齐后续 32 位浮点字段
-    // 以下状态只由 CLA 回写，CPU 在任务空闲时读取。
+    // 以下状态由 CLA 回写，CPU 只读取。
     float32_t measuredCurrentRms;
     uint16_t activeMode;
     uint16_t currentLimitActive;

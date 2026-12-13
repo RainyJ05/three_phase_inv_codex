@@ -3,6 +3,7 @@
 #include "inc/hw_memmap.h"
 #include "inc/hw_epwm.h"
 
+// 控制器参数按控制周期计算。它们需要结合实际功率级重新整定。
 #define CONTROL_TWO_PI_F             6.28318530717958647692f
 #define CONTROL_OUTPUT_FREQ_HZ       50.0f
 #define CONTROL_MODULATION_MAX       0.5773502691896258f
@@ -91,6 +92,7 @@ static void CLA_AbcToDq(float32_t a, float32_t b, float32_t c,
                         float32_t sinTheta, float32_t cosTheta,
                         float32_t *d, float32_t *q)
 {
+    // 先做 Clarke，再用当前角度做 Park 变换。
     float32_t alpha = (2.0f / 3.0f) * (a - 0.5f * b - 0.5f * c);
     float32_t beta = (2.0f / 3.0f) * 0.8660254037844386f * (b - c);
 
@@ -102,6 +104,7 @@ static void CLA_WriteVoltage(float32_t vd, float32_t vq,
                              float32_t sinTheta, float32_t cosTheta,
                              float32_t vbus)
 {
+    // 逆 Park 得到三相调制量，再注入零序提高母线利用率。
     float32_t invBus = CLAdiv_inline(1.0f, vbus);
     float32_t valpha = (vd * cosTheta - vq * sinTheta) * invBus;
     float32_t vbeta = (vd * sinTheta + vq * cosTheta) * invBus;
@@ -127,7 +130,7 @@ static void CLA_WriteVoltage(float32_t vd, float32_t vq,
     dutyB = 0.5f + vb + vzero;
     dutyC = 0.5f + vc + vzero;
 
-    // 避开 CMPA 与零点、周期点重合时的动作冲突。
+    // 把占空比换成当前工程的 CMPA 极性，并避开边界值。
     SET_CMPA(EPWM1_BASE, CLA_Limit((1.0f - dutyA) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
     SET_CMPA(EPWM2_BASE, CLA_Limit((1.0f - dutyB) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
     SET_CMPA(EPWM3_BASE, CLA_Limit((1.0f - dutyC) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
@@ -150,11 +153,13 @@ static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosT
     float32_t currentLimit = g_controlMailbox.currentCommandRms * CONTROL_SQRT2;
     float32_t omega = CONTROL_TWO_PI_F * CONTROL_OUTPUT_FREQ_HZ;
 
+    // 电流和电压使用同一个角度，保证两个环的坐标系一致。
     CLA_AbcToDq(g_controlMailbox.ia, g_controlMailbox.ib, g_controlMailbox.ic,
                 sinTheta, cosTheta, &id, &iq);
     CLA_AbcToDq(g_controlMailbox.va, g_controlMailbox.vb, g_controlMailbox.vc,
                 sinTheta, cosTheta, &vd, &vq);
 
+    // 平衡正弦量的 d/q 幅值除以 √2，可近似得到相电流 RMS。
     g_controlMailbox.measuredCurrentRms = CLAsqrt_inline(id * id + iq * iq) * 0.70710678118f;
 
     // 超限当拍切入恒流，保留内环积分及相位，停机或重选模式时解除。
@@ -174,6 +179,7 @@ static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosT
         float32_t idRefRaw = CONTROL_KPV * (0.0f - vd) + voltageIdIntegral;
         float32_t iqRefRaw = CONTROL_KPV * (voltageRef - vq) + voltageIqIntegral;
 
+        // 电压环给出电流目标，再按电流上限限制目标向量。
         CLA_LimitVector(idRefRaw, iqRefRaw, currentLimit, &idRef, &iqRef);
         g_controlMailbox.currentLimitActive = 0U;
         voltageIdIntegral += CONTROL_TS_S *
@@ -187,6 +193,7 @@ static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosT
         iqRef = currentLimit;
     }
 
+    // 电流内环输出电压指令，交叉项用于补偿电感的旋转坐标耦合。
     idError = idRef - id;
     iqError = iqRef - iq;
     vdRaw = CONTROL_KPI * idError + currentIdIntegral + vd +
@@ -209,6 +216,7 @@ __interrupt void Cla1Task1(void)
     float32_t sinTheta, cosTheta;
     float32_t peak;
 
+    // 停机或母线无效时复位积分器，并输出 50% 中性占空比。
     if((g_controlMailbox.outputEnabled == 0U) || (vbus < CONTROL_MIN_VBUS_V))
     {
         controlTheta = 0.0f;
@@ -219,6 +227,7 @@ __interrupt void Cla1Task1(void)
         return;
     }
 
+    // 模式切换、停机重启通过 resetRequest 清理旧积分。
     if(g_controlMailbox.resetRequest != 0U) CLA_ResetControl();
     CLAsincos_inline(controlTheta, &sinTheta, &cosTheta);
     if(g_controlMailbox.mode == CONTROL_LOOP_OPEN)

@@ -21,6 +21,7 @@ static void EPWM_OutputEnable(void);
 
 void Control_CLAInit(void)
 {
+    // Flash 模式先把 CLA 程序和常量搬到 RAM，再切换 LS RAM 权限。
 #if defined(_FLASH)
     extern uint32_t Cla1ProgLoadStart, Cla1ProgLoadSize, Cla1ProgRunStart;
     extern uint32_t Cla1ConstLoadStart, Cla1ConstLoadSize, Cla1ConstRunStart;
@@ -38,7 +39,7 @@ void Control_CLAInit(void)
     MemCfg_setCLAMemType(MEMCFG_SECT_LS6, MEMCFG_CLA_MEM_PROGRAM);
     MemCfg_setCLAMemType(MEMCFG_SECT_LS7, MEMCFG_CLA_MEM_PROGRAM);
 
-    // CLA 负责写三相比较值，其他外设仍由 CPU 控制。
+    // CLA 只直接更新 ePWM 比较值，其他外设仍由 CPU 控制。
     SysCtl_setPeripheralAccessControl(SYSCTL_ACCESS_EPWM1, SYSCTL_ACCESS_CLA1,
                                       SYSCTL_ACCESS_FULL);
     SysCtl_setPeripheralAccessControl(SYSCTL_ACCESS_EPWM2, SYSCTL_ACCESS_CLA1,
@@ -60,6 +61,7 @@ void Control_CLAInit(void)
 
 static void EPWM_OutputDisable(void)
 {
+    // OST 会立即把三相输出拉到 Trip Zone 配置的安全电平。
     EPWM_forceTripZoneEvent(myEPWM1_BASE, EPWM_TZ_FORCE_EVENT_OST);
     EPWM_forceTripZoneEvent(myEPWM2_BASE, EPWM_TZ_FORCE_EVENT_OST);
     EPWM_forceTripZoneEvent(myEPWM3_BASE, EPWM_TZ_FORCE_EVENT_OST);
@@ -71,6 +73,7 @@ static void EPWM_OutputDisable(void)
 
 static void EPWM_OutputEnable(void)
 {
+    // 解除 OST 后，下一次 CMPA 装载才会产生正常 PWM。
     EPWM_clearOneShotTripZoneFlag(myEPWM1_BASE, EPWM_TZ_OST_FLAG_OST1);
     EPWM_clearOneShotTripZoneFlag(myEPWM2_BASE, EPWM_TZ_OST_FLAG_OST1);
     EPWM_clearOneShotTripZoneFlag(myEPWM3_BASE, EPWM_TZ_OST_FLAG_OST1);
@@ -84,6 +87,7 @@ static void EPWM_OutputEnable(void)
 
 void Control_SetMode(ControlLoopMode_t mode)
 {
+    // 串口/按键只写请求值，真正复制到 CLA 邮箱发生在 ADC ISR。
     bool masked = Interrupt_disableGlobal();
     requestedMode = (uint16_t)mode;
     modeChanged = true;
@@ -133,12 +137,13 @@ void Control_SubmitSample(const volatile float32_t samples[], bool valid)
         }
     }
 
-    // 先在封锁下提交一次中性占空比，下一采样点确认任务结束后才能开波。
+    // 首次启动先提交中性占空比，下一帧确认任务正常后再解除封锁。
     if(startRequested && !WaveOutputFlag && neutralSubmitted)
     {
         EPWM_OutputEnable();
     }
 
+    // 这段复制必须在触发 CLA 前完成，避免 CLA 读到半帧数据。
     g_controlMailbox.ia = samples[0];
     g_controlMailbox.ib = samples[1];
     g_controlMailbox.ic = samples[2];

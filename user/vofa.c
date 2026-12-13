@@ -22,6 +22,7 @@ typedef union
 
 static uint16_t VOFA_NextIndex(uint16_t index, uint16_t size)
 {
+    // 环形缓冲区到末尾后回到 0。
     index++;
     return (index < size) ? index : 0U;
 }
@@ -62,6 +63,7 @@ static void VOFA_ConfigureSCI(void)
                   SCI_CONFIG_WLEN_8 | SCI_CONFIG_STOP_ONE | SCI_CONFIG_PAR_NONE);
     SCI_disableLoopback(VOFA_SCI_BASE);
     SCI_performSoftwareReset(VOFA_SCI_BASE);
+    // RX 设为低门槛，短串口命令可以尽快进入软件缓冲区。
     SCI_setFIFOInterruptLevel(VOFA_SCI_BASE, SCI_FIFO_TX8, VOFA_RX_FIFO_LEVEL);
     SCI_enableFIFO(VOFA_SCI_BASE);
     SCI_enableModule(VOFA_SCI_BASE);
@@ -89,7 +91,7 @@ __interrupt void VOFA_SciTxISR(void)
 {
     uint16_t tail = vofa_tx_tail;
 
-    // 一次尽量填满 16 字节 SCI FIFO，减少中断次数。
+    // 一次尽量填满 16 字节 SCI FIFO，减少发送中断次数。
     while((tail != vofa_tx_head) &&
           (SCI_getTxFIFOStatus(VOFA_SCI_BASE) != SCI_FIFO_TX16))
     {
@@ -113,7 +115,7 @@ __interrupt void VOFA_SciRxISR(void)
     uint16_t next;
     uint16_t rxStatus = SCI_getRxStatus(VOFA_SCI_BASE);
 
-    // 只做 FIFO 到软件缓冲区的搬运，协议解析放在主循环中完成。
+    // 中断只负责 FIFO 到软件缓冲区的搬运，不解析文本。
     while(SCI_getRxFIFOStatus(VOFA_SCI_BASE) != SCI_FIFO_RX0)
     {
         next = VOFA_NextIndex(head, VOFA_RX_BUFFER_SIZE);
@@ -217,7 +219,7 @@ bool VOFA_SendNonBlocking(void)
         return false;
     }
 
-    // 只有主循环写入，发送中断只会增加可用空间。组帧期间允许 ADC 抢占。
+    // 先检查空闲空间，空间不足时整帧丢弃，不阻塞控制环。
     head = vofa_tx_head;
     tail = vofa_tx_tail;
     used = (uint16_t)(head >= tail ? head - tail :
@@ -240,7 +242,7 @@ bool VOFA_SendNonBlocking(void)
     interruptsDisabled = Interrupt_disableGlobal();
     vofa_tx_head = next;
 
-    // 发布 head 后再开启 TXFF，避免 TX ISR 看到半帧数据。
+    // 最后发布 head，TX ISR 不会看到半帧数据。
     SCI_clearInterruptStatus(VOFA_SCI_BASE, SCI_INT_TXFF);
     SCI_enableInterrupt(VOFA_SCI_BASE, SCI_INT_TXFF);
     if(!interruptsDisabled)
@@ -281,7 +283,7 @@ bool VOFA_ReadByte(uint16_t *data)
 {
     if((data != 0) && vofa_rx_lost)
     {
-        // 丢字节后清空积压数据，送出非法字符让命令解析器丢弃至下一行。
+        // 丢字节后清空积压数据，让命令解析器重新等下一行。
         bool masked = Interrupt_disableGlobal();
         vofa_rx_tail = vofa_rx_head;
         vofa_rx_lost = false;
