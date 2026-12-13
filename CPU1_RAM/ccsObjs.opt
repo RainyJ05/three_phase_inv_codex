@@ -5,7 +5,12 @@
 "./device/f28003x_codestartbranch.obj"
 "./user/function.obj"
 "./user/key.obj"
+"./user/serial_control.obj"
+"./user/vofa.obj"
+"./user/control_cla.obj"
 "../28003x_generic_ram_lnk.cmd"
 "C:/TI/C2000Ware/C2000Ware_5_02_00_00/driverlib/f28003x/driverlib/ccs/Debug/driverlib.lib"
 -lc2000ware_libraries.cmd.genlibs
+-lcla2_math_library_datarom_fpu32_eabi.lib
+-lF28003x_CLADATROM_Symbols_fpu32.lib
 -llibc.a

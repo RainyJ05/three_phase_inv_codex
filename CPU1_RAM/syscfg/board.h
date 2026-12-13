@@ -100,15 +100,15 @@ extern "C"
 //
 // EPWM3_A - GPIO Settings
 //
-#define GPIO_PIN_EPWM3_A 4
-#define myEPWM3_EPWMA_GPIO 4
-#define myEPWM3_EPWMA_PIN_CONFIG GPIO_4_EPWM3_A
+#define GPIO_PIN_EPWM3_A 14
+#define myEPWM3_EPWMA_GPIO 14
+#define myEPWM3_EPWMA_PIN_CONFIG GPIO_14_EPWM3_A
 //
 // EPWM3_B - GPIO Settings
 //
-#define GPIO_PIN_EPWM3_B 5
-#define myEPWM3_EPWMB_GPIO 5
-#define myEPWM3_EPWMB_PIN_CONFIG GPIO_5_EPWM3_B
+#define GPIO_PIN_EPWM3_B 15
+#define myEPWM3_EPWMB_GPIO 15
+#define myEPWM3_EPWMB_PIN_CONFIG GPIO_15_EPWM3_B
 //
 // GPIO50 - GPIO Settings
 //
@@ -134,6 +134,22 @@ extern "C"
 //
 #define KEY2_GPIO_PIN_CONFIG GPIO_59_GPIO59
 
+//
+// SCIB -> mySCIB Pinmux
+//
+//
+// SCIB_RX - GPIO Settings
+//
+#define GPIO_PIN_SCIB_RX 23
+#define mySCIB_SCIRX_GPIO 23
+#define mySCIB_SCIRX_PIN_CONFIG GPIO_23_SCIB_RX
+//
+// SCIB_TX - GPIO Settings
+//
+#define GPIO_PIN_SCIB_TX 22
+#define mySCIB_SCITX_GPIO 22
+#define mySCIB_SCITX_PIN_CONFIG GPIO_22_SCIB_TX
+
 //*****************************************************************************
 //
 // ADC Configurations
@@ -143,17 +159,17 @@ extern "C"
 #define myADCA_RESULT_BASE ADCARESULT_BASE
 #define myADCA_SOC0 ADC_SOC_NUMBER0
 #define myADCA_FORCE_SOC0 ADC_FORCE_SOC0
-#define myADCA_SAMPLE_WINDOW_SOC0 83.33333333333334
+#define myADCA_SAMPLE_WINDOW_SOC0 416.6666666666667
 #define myADCA_TRIGGER_SOURCE_SOC0 ADC_TRIGGER_EPWM1_SOCA
 #define myADCA_CHANNEL_SOC0 ADC_CH_ADCIN0
 #define myADCA_SOC1 ADC_SOC_NUMBER1
 #define myADCA_FORCE_SOC1 ADC_FORCE_SOC1
-#define myADCA_SAMPLE_WINDOW_SOC1 83.33333333333334
+#define myADCA_SAMPLE_WINDOW_SOC1 416.6666666666667
 #define myADCA_TRIGGER_SOURCE_SOC1 ADC_TRIGGER_EPWM1_SOCA
 #define myADCA_CHANNEL_SOC1 ADC_CH_ADCIN1
 #define myADCA_SOC2 ADC_SOC_NUMBER2
 #define myADCA_FORCE_SOC2 ADC_FORCE_SOC2
-#define myADCA_SAMPLE_WINDOW_SOC2 83.33333333333334
+#define myADCA_SAMPLE_WINDOW_SOC2 416.6666666666667
 #define myADCA_TRIGGER_SOURCE_SOC2 ADC_TRIGGER_EPWM1_SOCA
 #define myADCA_CHANNEL_SOC2 ADC_CH_ADCIN2
 void myADCA_init();
@@ -189,6 +205,16 @@ void myADCB_init();
 #define myADCC_SAMPLE_WINDOW_SOC0 416.6666666666667
 #define myADCC_TRIGGER_SOURCE_SOC0 ADC_TRIGGER_EPWM1_SOCA
 #define myADCC_CHANNEL_SOC0 ADC_CH_ADCIN0
+#define myADCC_SOC1 ADC_SOC_NUMBER1
+#define myADCC_FORCE_SOC1 ADC_FORCE_SOC1
+#define myADCC_SAMPLE_WINDOW_SOC1 416.6666666666667
+#define myADCC_TRIGGER_SOURCE_SOC1 ADC_TRIGGER_EPWM1_SOCA
+#define myADCC_CHANNEL_SOC1 ADC_CH_ADCIN1
+#define myADCC_SOC2 ADC_SOC_NUMBER2
+#define myADCC_FORCE_SOC2 ADC_FORCE_SOC2
+#define myADCC_SAMPLE_WINDOW_SOC2 416.6666666666667
+#define myADCC_TRIGGER_SOURCE_SOC2 ADC_TRIGGER_EPWM1_SOCA
+#define myADCC_CHANNEL_SOC2 ADC_CH_ADCIN2
 void myADCC_init();
 
 
@@ -212,7 +238,7 @@ void myCPUTIMER0_init();
 //
 //*****************************************************************************
 #define myEPWM1_BASE EPWM1_BASE
-#define myEPWM1_TBPRD 2999
+#define myEPWM1_TBPRD 3000
 #define myEPWM1_COUNTER_MODE EPWM_COUNTER_MODE_UP_DOWN
 #define myEPWM1_TBPHS 0
 #define myEPWM1_CMPA 1499
@@ -225,7 +251,7 @@ void myCPUTIMER0_init();
 #define myEPWM1_TZB_ACTION EPWM_TZ_ACTION_LOW
 #define myEPWM1_INTERRUPT_SOURCE EPWM_INT_TBCTR_DISABLED
 #define myEPWM2_BASE EPWM2_BASE
-#define myEPWM2_TBPRD 2999
+#define myEPWM2_TBPRD 3000
 #define myEPWM2_COUNTER_MODE EPWM_COUNTER_MODE_UP_DOWN
 #define myEPWM2_TBPHS 0
 #define myEPWM2_CMPA 1499
@@ -238,7 +264,7 @@ void myCPUTIMER0_init();
 #define myEPWM2_TZB_ACTION EPWM_TZ_ACTION_LOW
 #define myEPWM2_INTERRUPT_SOURCE EPWM_INT_TBCTR_DISABLED
 #define myEPWM3_BASE EPWM3_BASE
-#define myEPWM3_TBPRD 2999
+#define myEPWM3_TBPRD 3000
 #define myEPWM3_COUNTER_MODE EPWM_COUNTER_MODE_UP_DOWN
 #define myEPWM3_TBPHS 0
 #define myEPWM3_CMPA 1499
@@ -287,6 +313,20 @@ extern __interrupt void INT_myCPUTIMER0_ISR(void);
 
 //*****************************************************************************
 //
+// SCI Configurations
+//
+//*****************************************************************************
+#define mySCIB_BASE SCIB_BASE
+#define mySCIB_BAUDRATE 115200
+#define mySCIB_CONFIG_WLEN SCI_CONFIG_WLEN_8
+#define mySCIB_CONFIG_STOP SCI_CONFIG_STOP_ONE
+#define mySCIB_CONFIG_PAR SCI_CONFIG_PAR_NONE
+#define mySCIB_FIFO_TX_LVL SCI_FIFO_TX0
+#define mySCIB_FIFO_RX_LVL SCI_FIFO_RX0
+void mySCIB_init();
+
+//*****************************************************************************
+//
 // SYNC Scheme Configurations
 //
 //*****************************************************************************
@@ -303,6 +343,7 @@ void	CPUTIMER_init();
 void	EPWM_init();
 void	GPIO_init();
 void	INTERRUPT_init();
+void	SCI_init();
 void	SYNC_init();
 void	PinMux_init();
 

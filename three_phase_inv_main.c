@@ -1,16 +1,3 @@
-//#############################################################################
-//
-// FILE:   empty_driverlib_main.c
-//
-//! \addtogroup driver_example_list
-//! <h1>Empty Project Example</h1> 
-//!
-//! This example is an empty project setup for Driverlib development.
-//!
-//
-//#############################################################################
-//
-//
 // $Copyright:
 // Copyright (C) 2024 Texas Instruments Incorporated - http://www.ti.com/
 //
@@ -44,171 +31,147 @@
 // $
 //#############################################################################
 
-//
-// Included Files
-//
 #include "driverlib.h"
 #include "device.h"
 #include "board.h"
 #include "c2000ware_libraries.h"
-
 #include "function.h"
 #include "key.h"
+#include "vofa.h"
+#include "serial_control.h"
+#include "adc_timing_check.h"
 
-// 全局变量
-uint8_t KeyNum = 0;
-bool WaveOutputFlag = 0; // 1-允许发波；0-禁止发波
-volatile float32_t uq = 6.0f; // 开环 q 轴电压目标峰值，单位 V
-int32_t AdcResult[8] = {0};   // ADC原始数据
-float32_t AdcConvert[6] = {0}; // ADC转换为实际数据
+uint8_t KeyNum = 0U;
+volatile uint16_t AdcResult[10] = {0U};
+volatile float32_t AdcConvert[9] = {0.0f};
+static volatile uint16_t sampleSequence;
+volatile bool AdcBusFault = true;
 
-//
-// Main
-//
+// 外部基准和模拟前端比例需按实板校准。
+#define ADC_LSB_V       (3.0f / 4096.0f)
+#define CURRENT_A_LSB   (ADC_LSB_V / 0.050f)
+#define CURRENT_ZERO    2252.8f
+#define LINE_V_LSB      (ADC_LSB_V * 33.649f)
+#define BUS_V_LSB       (ADC_LSB_V * 24.696682f)
+
+volatile uint32_t AdcInterruptOverflowCount = 0U;
+volatile uint32_t AdcSocOverflowCount = 0U;
+
 void main(void)
 {
+    uint16_t lastFrame = 0U;
+    uint16_t sequence;
 
-    //
-    // Initialize device clock and peripherals
-    //
     Device_init();
-
-    //
-    // Disable pin locks and enable internal pull-ups.
-    //
     Device_initGPIO();
-
-    //
-    // Initialize PIE and clear PIE registers. Disables CPU interrupts.
-    //
     Interrupt_initModule();
-
-    //
-    // Initialize the PIE vector table with pointers to the shell Interrupt
-    // Service Routines (ISR).
-    //
     Interrupt_initVectorTable();
 
-    // 关时钟
     SysCtl_disablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
-
-    //
-    // PinMux and Peripheral Initialization
-    //
     Board_init();
+    Control_CLAInit();
+    VOFA_Init();
 
-    // 在开启 ePWM 时基前先关断三相桥臂
-    EPWM_OutputDisable();
-
-    // 开时钟
-    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
-
-    //
-    // C2000Ware Library initialization
-    //
     C2000Ware_libraries_init();
+    GPIO_writePin(LED0, 0U);
+    GPIO_writePin(LED1, 1U);
+    Key_Open();
 
-    // 上电默认禁止功率输出，等待按键启动
-    GPIO_writePin(LED0, 0);
-    GPIO_writePin(LED1, 1);
-
-    //
-    // Enable Global Interrupt (INTM) and real time interrupt (DBGM)
-    //
     EINT;
     ERTM;
-
-    Key_Open();
+    SysCtl_enablePeripheral(SYSCTL_PERIPH_CLK_TBCLKSYNC);
 
     while(1)
     {
+        SerialControl_Poll();
         KeyNum = Key_GetNum();
-        if(KeyNum == 1)
-        {
-            WaveOutputFlag = !WaveOutputFlag;
+        if(KeyNum == 1U) Control_SetEnabled(!WaveOutputFlag);
 
-            if(WaveOutputFlag == 1)
+        // 每 200 次采样最多发一帧。若搬运中途发生新采样，下一轮重取。
+        sequence = sampleSequence;
+        if((uint16_t)(sequence - lastFrame) >= 200U)
+        {
+            VOFA_SetChannel(0U, AdcConvert[0]);
+            VOFA_SetChannel(1U, AdcConvert[1]);
+            VOFA_SetChannel(2U, AdcConvert[2]);
+            VOFA_SetChannel(3U, AdcConvert[5]);
+            VOFA_SetChannel(4U, AdcConvert[6]);
+            VOFA_SetChannel(5U, AdcConvert[7]);
+            if(sequence == sampleSequence)
             {
-                EPWM_OutputEnable();
-                GPIO_writePin(LED0, 1);
-                GPIO_writePin(LED1, 0);
-            }
-            else
-            {
-                EPWM_OutputDisable();
-                GPIO_writePin(LED0, 0);
-                GPIO_writePin(LED1, 1);
+                lastFrame = sequence;
+                VOFA_SendNonBlocking();
             }
         }
     }
 }
 
-//定时器中断服务函数，1kHz
+// 1 kHz 定时器中断只负责按键消抖。
 __interrupt void INT_myCPUTIMER0_ISR(void)
 {
-    // 计时开始
-//    GPIO_togglePin(TEST_GPIO);
-
     Key_Tick();
-
-    //清除中断标志位
     Interrupt_clearACKGroup(INT_myCPUTIMER0_INTERRUPT_ACK_GROUP);
-
-    // 计时结束
-//    GPIO_togglePin(TEST_GPIO);
 }
 
-// ADC转换完成中断服务函数
+// ADC ISR 搬运和换算采样数据，再触发 CLA 控制任务。
 __interrupt void INT_myADCB_1_ISR(void)
 {
-    // 计时开始
+    float32_t vAB;
+    float32_t vBC;
+    float32_t vCA;
+    bool adcOverflow;
+    uint16_t overflowA, overflowB, overflowC;
+
     GPIO_togglePin(TEST_GPIO);
 
-    // 获取转换结果
-    // 三相相电流A/B/C
-    AdcResult[0] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER0);
-    AdcResult[1] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER1);
-    AdcResult[2] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER2);
+    AdcResult[0] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER0); // IA
+    AdcResult[1] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER1); // IB
+    AdcResult[2] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER2); // IC
+    AdcResult[3] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER0); // VAB+
+    AdcResult[4] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER1); // VAB-
+    AdcResult[5] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER2); // VBC+
+    AdcResult[6] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER3); // VBC-
+    AdcResult[7] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER0); // VTEMP
+    AdcResult[8] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER1); // VDC
+    AdcResult[9] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER2); // IDC
 
-    // VAB+/VAB-
-    AdcResult[3] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER0);
-    AdcResult[4] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER1);
+    AdcConvert[0] = ((float32_t)AdcResult[0] - CURRENT_ZERO) * CURRENT_A_LSB;
+    AdcConvert[1] = ((float32_t)AdcResult[1] - CURRENT_ZERO) * CURRENT_A_LSB;
+    AdcConvert[2] = ((float32_t)AdcResult[2] - CURRENT_ZERO) * CURRENT_A_LSB;
+    AdcConvert[3] = ((float32_t)AdcResult[3] - (float32_t)AdcResult[4]) * LINE_V_LSB;
+    AdcConvert[4] = ((float32_t)AdcResult[5] - (float32_t)AdcResult[6]) * LINE_V_LSB;
+    AdcConvert[8] = (float32_t)AdcResult[8] * BUS_V_LSB;
 
-    // VBC+/VBC-
-    AdcResult[5] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER2);
-    AdcResult[6] = ADC_readResult(ADCBRESULT_BASE, ADC_SOC_NUMBER3);
+    vAB = AdcConvert[3];
+    vBC = AdcConvert[4];
+    vCA = -(vAB + vBC);
+    AdcConvert[5] = (2.0f * vAB + vBC) / 3.0f; // VAN
+    AdcConvert[6] = (vBC - vAB) / 3.0f;        // VBN
+    AdcConvert[7] = (vCA - vBC) / 3.0f;        // VCN
 
-    // VTEMP
-    AdcResult[7] = ADC_readResult(ADCCRESULT_BASE, ADC_SOC_NUMBER0);
-
-    // ADC转换和校准
-    AdcConvert[0] = (float32_t)(AdcResult[0] - 2253)/50*1000; // IA
-    AdcConvert[1] = (float32_t)(AdcResult[1] - 2253)/50*1000; // IB
-    AdcConvert[2] = (float32_t)(AdcResult[2] - 2253)/50*1000; // IC
-
-    AdcConvert[3] = 3.0*( (float32_t)(AdcResult[3] - AdcResult[4])) / 4096 *33.649f + 2.3891f; // VAB
-    AdcConvert[4] = 3.0*( (float32_t)(AdcResult[5] - AdcResult[6])) / 4096 *33.649f + 2.3891f; // VBC
-
-    // 算法运行
-    OpenLoopRun();
-
-    // 清除中断标志位
+    sampleSequence++;
+    AdcBusFault = (AdcResult[8] >= 4095U) || (AdcConvert[8] < CONTROL_MIN_VBUS_V);
     ADC_clearInterruptStatus(myADCB_BASE, ADC_INT_NUMBER1);
-
-    // 检查ADC溢出
-    if(true == ADC_getInterruptOverflowStatus(myADCB_BASE, ADC_INT_NUMBER1))
+    adcOverflow = ADC_getInterruptOverflowStatus(myADCB_BASE, ADC_INT_NUMBER1);
+    if(adcOverflow)
     {
+        AdcInterruptOverflowCount++;
         ADC_clearInterruptOverflowStatus(myADCB_BASE, ADC_INT_NUMBER1);
         ADC_clearInterruptStatus(myADCB_BASE, ADC_INT_NUMBER1);
     }
-
-    // 响应中断向量组
+    // SOC 溢出与 ADCINT 溢出是不同事件，分别统计并丢弃本帧。
+    overflowA = HWREGH(myADCA_BASE + ADC_O_SOCOVF1);
+    overflowB = HWREGH(myADCB_BASE + ADC_O_SOCOVF1);
+    overflowC = HWREGH(myADCC_BASE + ADC_O_SOCOVF1);
+    if((overflowA | overflowB | overflowC) != 0U)
+    {
+        AdcSocOverflowCount++;
+        HWREGH(myADCA_BASE + ADC_O_SOCOVFCLR1) = overflowA;
+        HWREGH(myADCB_BASE + ADC_O_SOCOVFCLR1) = overflowB;
+        HWREGH(myADCC_BASE + ADC_O_SOCOVFCLR1) = overflowC;
+        adcOverflow = true;
+    }
+    Control_SubmitSample(AdcConvert, !AdcBusFault && !adcOverflow);
     Interrupt_clearACKGroup(INTERRUPT_ACK_GROUP1);
-
-    // 计时结束
     GPIO_togglePin(TEST_GPIO);
 }
-
-//
-// End of File
-//

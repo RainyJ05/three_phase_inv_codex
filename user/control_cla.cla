@@ -1,0 +1,239 @@
+#include "control_shared.h"
+#include "inc/hw_types.h"
+#include "inc/hw_memmap.h"
+#include "inc/hw_epwm.h"
+
+#define CONTROL_TWO_PI_F             6.28318530717958647692f
+#define CONTROL_OUTPUT_FREQ_HZ       50.0f
+#define CONTROL_MODULATION_MAX       0.5773502691896258f
+#define CONTROL_L_CTRL_H             1000.0e-6f
+#define CONTROL_R_CTRL_OHM           0.12f
+#define CONTROL_CF_EQ_F              6.6e-6f
+#define CONTROL_W_CI_RAD_S           4103.0497f
+#define CONTROL_W_CV_RAD_S           820.60994f
+#define CONTROL_ZETA_V               0.707f
+#define CONTROL_TAW_I_S              0.00031831f
+#define CONTROL_TAW_V_S              0.00318310f
+#define CONTROL_KPI                  (CONTROL_L_CTRL_H * CONTROL_W_CI_RAD_S)
+#define CONTROL_KII                  (CONTROL_R_CTRL_OHM * CONTROL_W_CI_RAD_S)
+#define CONTROL_KPV                  (2.0f * CONTROL_ZETA_V * CONTROL_CF_EQ_F * CONTROL_W_CV_RAD_S)
+#define CONTROL_KIV                  (CONTROL_CF_EQ_F * CONTROL_W_CV_RAD_S * CONTROL_W_CV_RAD_S)
+#define CONTROL_KAW_I                (1.0f / CONTROL_TAW_I_S)
+#define CONTROL_KAW_V                (1.0f / CONTROL_TAW_V_S)
+#define CONTROL_TS_S                 ((float32_t)CONTROL_PWM_TBPRD / (float32_t)CONTROL_SYSCLK_HZ)
+
+// CMPA 的高 16 位为整数比较值，与 DriverLib 的写入位置一致。
+#define SET_CMPA(base, value) (HWREGH((base) + EPWM_O_CMPA + 1U) = (uint16_t)(value))
+
+static float32_t controlTheta;
+static float32_t currentIdIntegral;
+static float32_t currentIqIntegral;
+static float32_t voltageIdIntegral;
+static float32_t voltageIqIntegral;
+
+static float32_t CLA_Limit(float32_t value, float32_t lower, float32_t upper)
+{
+    if(value < lower)
+    {
+        return lower;
+    }
+    if(value > upper)
+    {
+        return upper;
+    }
+    return value;
+}
+
+static void CLA_LimitVector(float32_t x, float32_t y, float32_t limit,
+                            float32_t *outX, float32_t *outY)
+{
+    float32_t magnitudeSquared = x * x + y * y;
+
+    if((limit <= 0.0f) || (magnitudeSquared <= 0.0f))
+    {
+        *outX = 0.0f;
+        *outY = 0.0f;
+    }
+    else if(magnitudeSquared > limit * limit)
+    {
+        float32_t scale = CLAdiv_inline(limit, CLAsqrt_inline(magnitudeSquared));
+        *outX = x * scale;
+        *outY = y * scale;
+    }
+    else
+    {
+        *outX = x;
+        *outY = y;
+    }
+}
+
+static void CLA_ResetControl(void)
+{
+    currentIdIntegral = 0.0f;
+    currentIqIntegral = 0.0f;
+    voltageIdIntegral = 0.0f;
+    voltageIqIntegral = 0.0f;
+    g_controlMailbox.currentLimitActive = 0U;
+    g_controlMailbox.activeMode = g_controlMailbox.mode;
+    g_controlMailbox.measuredCurrentRms = 0.0f;
+}
+
+static void CLA_AdvanceTheta(float32_t *theta)
+{
+    *theta += CONTROL_TWO_PI_F * CONTROL_OUTPUT_FREQ_HZ * CONTROL_TS_S;
+    if(*theta >= CONTROL_TWO_PI_F)
+    {
+        *theta -= CONTROL_TWO_PI_F;
+    }
+}
+
+static void CLA_AbcToDq(float32_t a, float32_t b, float32_t c,
+                        float32_t sinTheta, float32_t cosTheta,
+                        float32_t *d, float32_t *q)
+{
+    float32_t alpha = (2.0f / 3.0f) * (a - 0.5f * b - 0.5f * c);
+    float32_t beta = (2.0f / 3.0f) * 0.8660254037844386f * (b - c);
+
+    *d = alpha * cosTheta + beta * sinTheta;
+    *q = -alpha * sinTheta + beta * cosTheta;
+}
+
+static void CLA_WriteVoltage(float32_t vd, float32_t vq,
+                             float32_t sinTheta, float32_t cosTheta,
+                             float32_t vbus)
+{
+    float32_t invBus = CLAdiv_inline(1.0f, vbus);
+    float32_t valpha = (vd * cosTheta - vq * sinTheta) * invBus;
+    float32_t vbeta = (vd * sinTheta + vq * cosTheta) * invBus;
+    float32_t va = valpha;
+    float32_t vb = -0.5f * valpha + 0.8660254037844386f * vbeta;
+    float32_t vc = -0.5f * valpha - 0.8660254037844386f * vbeta;
+    float32_t vmax = va;
+    float32_t vmin = va;
+    float32_t vzero;
+    float32_t dutyA;
+    float32_t dutyB;
+    float32_t dutyC;
+
+    if(vb > vmax) vmax = vb;
+    if(vc > vmax) vmax = vc;
+    if(vb < vmin) vmin = vb;
+    if(vc < vmin) vmin = vc;
+    vzero = -0.5f * (vmax + vmin);
+#if OPEN_LOOP_MODULATION == OPEN_LOOP_MODULATION_SPWM
+    if(g_controlMailbox.mode == CONTROL_LOOP_OPEN) vzero = 0.0f;
+#endif
+    dutyA = 0.5f + va + vzero;
+    dutyB = 0.5f + vb + vzero;
+    dutyC = 0.5f + vc + vzero;
+
+    // 避开 CMPA 与零点、周期点重合时的动作冲突。
+    SET_CMPA(EPWM1_BASE, CLA_Limit((1.0f - dutyA) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
+    SET_CMPA(EPWM2_BASE, CLA_Limit((1.0f - dutyB) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
+    SET_CMPA(EPWM3_BASE, CLA_Limit((1.0f - dutyC) * CONTROL_PWM_TBPRD + 0.5f, 1.0f, CONTROL_PWM_TBPRD - 1.0f));
+}
+
+static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosTheta)
+{
+    float32_t id;
+    float32_t iq;
+    float32_t vd;
+    float32_t vq;
+    float32_t idRef = 0.0f;
+    float32_t iqRef;
+    float32_t idError;
+    float32_t iqError;
+    float32_t vdRaw;
+    float32_t vqRaw;
+    float32_t vdCommand;
+    float32_t vqCommand;
+    float32_t currentLimit = g_controlMailbox.currentCommandRms * CONTROL_SQRT2;
+    float32_t omega = CONTROL_TWO_PI_F * CONTROL_OUTPUT_FREQ_HZ;
+
+    CLA_AbcToDq(g_controlMailbox.ia, g_controlMailbox.ib, g_controlMailbox.ic,
+                sinTheta, cosTheta, &id, &iq);
+    CLA_AbcToDq(g_controlMailbox.va, g_controlMailbox.vb, g_controlMailbox.vc,
+                sinTheta, cosTheta, &vd, &vq);
+
+    g_controlMailbox.measuredCurrentRms = CLAsqrt_inline(id * id + iq * iq) * 0.70710678118f;
+
+    // 超限当拍切入恒流，保留内环积分及相位，停机或重选模式时解除。
+    if((g_controlMailbox.mode == CONTROL_LOOP_CVCC) &&
+       (g_controlMailbox.activeMode == CONTROL_LOOP_CVCC) &&
+       (g_controlMailbox.measuredCurrentRms > g_controlMailbox.currentCommandRms))
+    {
+        g_controlMailbox.activeMode = CONTROL_LOOP_CC;
+        g_controlMailbox.currentLimitActive = 1U;
+        voltageIdIntegral = 0.0f;
+        voltageIqIntegral = 0.0f;
+    }
+
+    if(g_controlMailbox.activeMode == CONTROL_LOOP_CVCC)
+    {
+        float32_t voltageRef = g_controlMailbox.voltageRefRms * CONTROL_SQRT2;
+        float32_t idRefRaw = CONTROL_KPV * (0.0f - vd) + voltageIdIntegral;
+        float32_t iqRefRaw = CONTROL_KPV * (voltageRef - vq) + voltageIqIntegral;
+
+        CLA_LimitVector(idRefRaw, iqRefRaw, currentLimit, &idRef, &iqRef);
+        g_controlMailbox.currentLimitActive = 0U;
+        voltageIdIntegral += CONTROL_TS_S *
+            (CONTROL_KIV * (0.0f - vd) + CONTROL_KAW_V * (idRef - idRefRaw));
+        voltageIqIntegral += CONTROL_TS_S *
+            (CONTROL_KIV * (voltageRef - vq) + CONTROL_KAW_V * (iqRef - iqRefRaw));
+    }
+    else
+    {
+        // 开环电压、电压外环和恒流指令均以 q 轴为正方向。
+        iqRef = currentLimit;
+    }
+
+    idError = idRef - id;
+    iqError = iqRef - iq;
+    vdRaw = CONTROL_KPI * idError + currentIdIntegral + vd +
+            CONTROL_R_CTRL_OHM * id - omega * CONTROL_L_CTRL_H * iq;
+    vqRaw = CONTROL_KPI * iqError + currentIqIntegral + vq +
+            CONTROL_R_CTRL_OHM * iq + omega * CONTROL_L_CTRL_H * id;
+    CLA_LimitVector(vdRaw, vqRaw, CONTROL_MODULATION_MAX * vbus,
+                    &vdCommand, &vqCommand);
+    currentIdIntegral += CONTROL_TS_S *
+        (CONTROL_KII * idError + CONTROL_KAW_I * (vdCommand - vdRaw));
+    currentIqIntegral += CONTROL_TS_S *
+        (CONTROL_KII * iqError + CONTROL_KAW_I * (vqCommand - vqRaw));
+
+    CLA_WriteVoltage(vdCommand, vqCommand, sinTheta, cosTheta, vbus);
+}
+
+__interrupt void Cla1Task1(void)
+{
+    float32_t vbus = g_controlMailbox.vbus;
+    float32_t sinTheta, cosTheta;
+    float32_t peak;
+
+    if((g_controlMailbox.outputEnabled == 0U) || (vbus < CONTROL_MIN_VBUS_V))
+    {
+        controlTheta = 0.0f;
+        CLA_ResetControl();
+        SET_CMPA(EPWM1_BASE, CONTROL_PWM_TBPRD / 2U);
+        SET_CMPA(EPWM2_BASE, CONTROL_PWM_TBPRD / 2U);
+        SET_CMPA(EPWM3_BASE, CONTROL_PWM_TBPRD / 2U);
+        return;
+    }
+
+    if(g_controlMailbox.resetRequest != 0U) CLA_ResetControl();
+    CLAsincos_inline(controlTheta, &sinTheta, &cosTheta);
+    if(g_controlMailbox.mode == CONTROL_LOOP_OPEN)
+    {
+        peak = g_controlMailbox.voltageRefRms * CONTROL_SQRT2;
+#if OPEN_LOOP_MODULATION == OPEN_LOOP_MODULATION_SPWM
+        peak = CLA_Limit(peak, 0.0f, 0.5f * vbus);
+#else
+        peak = CLA_Limit(peak, 0.0f, CONTROL_MODULATION_MAX * vbus);
+#endif
+        CLA_WriteVoltage(0.0f, peak, sinTheta, cosTheta, vbus);
+    }
+    else
+    {
+        CLA_RunClosedLoop(vbus, sinTheta, cosTheta);
+    }
+    CLA_AdvanceTheta(&controlTheta);
+}

@@ -26,6 +26,8 @@ const gpio3     = gpio.addInstance();
 const gpio4     = gpio.addInstance();
 const gpio5     = gpio.addInstance();
 const gpio6     = gpio.addInstance();
+const sci       = scripting.addModule("/driverlib/sci.js", {}, false);
+const sci1      = sci.addInstance();
 
 /**
  * Write custom configuration values to the imported modules.
@@ -35,18 +37,14 @@ adc1.adcClockPrescaler           = "ADC_CLK_DIV_2_0";
 adc1.enabledSOCs                 = ["ADC_SOC_NUMBER0","ADC_SOC_NUMBER1","ADC_SOC_NUMBER2"];
 adc1.soc0Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
 adc1.soc0UseSampleTimeCalculator = true;
-adc1.soc0SampleWindow            = 10;
+adc1.soc0SampleWindow            = 50;
 adc1.soc1Channel                 = "ADC_CH_ADCIN1";
 adc1.soc1Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
-adc1.soc1SampleWindow            = 10;
+adc1.soc1SampleWindow            = 50;
 adc1.soc2Channel                 = "ADC_CH_ADCIN2";
 adc1.soc2Trigger                 = "ADC_TRIGGER_EPWM1_SOCA";
-adc1.soc2SampleWindow            = 10;
+adc1.soc2SampleWindow            = 50;
 adc1.interruptPulseMode          = "ADC_PULSE_END_OF_CONV";
-adc1.enabledInts                 = ["ADC_INT_NUMBER1"];
-adc1.enableInterrupt1            = true;
-adc1.interrupt1SOCSource         = "ADC_SOC_NUMBER2";
-adc1.registerInterrupts          = ["1"];
 adc1.useInterrupts               = false;
 
 adc2.$name                       = "myADCB";
@@ -77,9 +75,15 @@ adc2.adcInt1.enableInterrupt     = true;
 adc3.$name             = "myADCC";
 adc3.adcBase           = "ADCC_BASE";
 adc3.adcClockPrescaler = "ADC_CLK_DIV_2_0";
-adc3.enabledSOCs       = ["ADC_SOC_NUMBER0"];
 adc3.soc0SampleWindow  = 50;
 adc3.soc0Trigger       = "ADC_TRIGGER_EPWM1_SOCA";
+adc3.enabledSOCs       = ["ADC_SOC_NUMBER0","ADC_SOC_NUMBER1","ADC_SOC_NUMBER2"];
+adc3.soc1Channel       = "ADC_CH_ADCIN1";
+adc3.soc1Trigger       = "ADC_TRIGGER_EPWM1_SOCA";
+adc3.soc1SampleWindow  = 50;
+adc3.soc2Channel       = "ADC_CH_ADCIN2";
+adc3.soc2Trigger       = "ADC_TRIGGER_EPWM1_SOCA";
+adc3.soc2SampleWindow  = 50;
 
 const analog  = scripting.addModule("/driverlib/analog.js", {}, false);
 const analog1 = analog.addInstance({}, false);
@@ -95,16 +99,15 @@ const mux3       = system.clockTree["OSCCLKSRCSEL"];
 mux3.inputSelect = "X1_XTAL";
 
 cputimer1.$name                    = "myCPUTIMER0";
-cputimer1.timerPeriod              = 59999;
 cputimer1.timerPrescaler           = 1;
 cputimer1.enableInterrupt          = true;
 cputimer1.registerInterrupts       = true;
 cputimer1.startTimer               = true;
+cputimer1.timerPeriod              = 60000;
 cputimer1.timerInt.enableInterrupt = true;
 
 epwm1.$name                                                      = "myEPWM1";
 epwm1.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
-epwm1.epwmTimebase_period                                        = 2999;
 epwm1.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
 epwm1.epwmTimebase_forceSyncPulse                                = true;
 epwm1.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
@@ -125,12 +128,13 @@ epwm1.epwmEventTrigger_EPWM_SOC_A_triggerEnable                  = true;
 epwm1.epwmEventTrigger_EPWM_SOC_A_triggerSource                  = "EPWM_SOC_TBCTR_ZERO_OR_PERIOD";
 epwm1.epwmEventTrigger_EPWM_SOC_A_triggerEventPrescalar          = "1";
 epwm1.epwmCounterCompare_cmpA                                    = 1499;
+epwm1.epwmCounterCompare_shadowLoadModeCMPA                     = "EPWM_COMP_LOAD_ON_CNTR_ZERO_PERIOD";
+epwm1.epwmTimebase_period                                        = 3000;
 epwm1.epwm.$assign                                               = "EPWM1";
 epwm1.epwm.epwm_aPin.$assign                                     = "GPIO0";
 epwm1.epwm.epwm_bPin.$assign                                     = "GPIO1";
 
 epwm2.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
-epwm2.epwmTimebase_period                                        = 2999;
 epwm2.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
 epwm2.epwmDeadband_polarityFED                                   = "EPWM_DB_POLARITY_ACTIVE_LOW";
 epwm2.epwmDeadband_enableRED                                     = true;
@@ -148,12 +152,13 @@ epwm2.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_DOWN_CMPA = "EPWM_AQ_OUTP
 epwm2.$name                                                      = "myEPWM2";
 epwm2.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
 epwm2.epwmCounterCompare_cmpA                                    = 1499;
+epwm2.epwmCounterCompare_shadowLoadModeCMPA                     = "EPWM_COMP_LOAD_ON_CNTR_ZERO_PERIOD";
+epwm2.epwmTimebase_period                                        = 3000;
 epwm2.epwm.$assign                                               = "EPWM2";
 epwm2.epwm.epwm_aPin.$assign                                     = "GPIO2";
 epwm2.epwm.epwm_bPin.$assign                                     = "GPIO3";
 
 epwm3.epwmTimebase_hsClockDiv                                    = "EPWM_HSCLOCK_DIVIDER_1";
-epwm3.epwmTimebase_period                                        = 2999;
 epwm3.epwmTimebase_counterMode                                   = "EPWM_COUNTER_MODE_UP_DOWN";
 epwm3.epwmTimebase_forceSyncPulse                                = true;
 epwm3.epwmTimebase_syncInPulseSource                             = "EPWM_SYNC_IN_PULSE_SRC_DISABLE";
@@ -172,9 +177,11 @@ epwm3.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_UP_CMPA   = "EPWM_AQ_OUTP
 epwm3.epwmActionQualifier_EPWM_AQ_OUTPUT_A_ON_TIMEBASE_DOWN_CMPA = "EPWM_AQ_OUTPUT_LOW";
 epwm3.$name                                                      = "myEPWM3";
 epwm3.epwmCounterCompare_cmpA                                    = 1499;
+epwm3.epwmCounterCompare_shadowLoadModeCMPA                     = "EPWM_COMP_LOAD_ON_CNTR_ZERO_PERIOD";
+epwm3.epwmTimebase_period                                        = 3000;
 epwm3.epwm.$assign                                               = "EPWM3";
-epwm3.epwm.epwm_aPin.$assign                                     = "GPIO4";
-epwm3.epwm.epwm_bPin.$assign                                     = "GPIO5";
+epwm3.epwm.epwm_aPin.$assign                                     = "GPIO14";
+epwm3.epwm.epwm_bPin.$assign                                     = "GPIO15";
 
 gpio1.$name           = "TEST_GPIO";
 gpio1.direction       = "GPIO_DIR_MODE_OUT";
@@ -198,6 +205,11 @@ gpio5.gpioPin.$assign = "GPIO58";
 
 gpio6.$name           = "KEY2";
 gpio6.gpioPin.$assign = "GPIO59";
+
+sci1.$name                 = "mySCIB";
+sci1.sci.$assign           = "SCIB";
+sci1.sci.sci_rxPin.$assign = "GPIO23";
+sci1.sci.sci_txPin.$assign = "GPIO22";
 
 /**
  * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future

@@ -14,7 +14,6 @@ MEMORY
    RAMLS4           : origin = 0x0000A000, length = 0x00000800
    RAMLS5           : origin = 0x0000A800, length = 0x00000800
    RAMLS6_7         : origin = 0x0000B000, length = 0x00001000
-  // RAMLS7           : origin = 0x0000B800, length = 0x00000800
 
    RAMGS0           : origin = 0x0000C000, length = 0x00001000
    RAMGS1           : origin = 0x0000D000, length = 0x00001000
@@ -92,7 +91,7 @@ SECTIONS
 {
    codestart        : > BEGIN
    .TI.ramfunc      : > RAMM0
-   .text            : >> RAMLS0 | RAMLS1 | RAMLS2 | RAMLS3 | RAMLS4
+   .text            : >> RAMLS0 | RAMLS1 | RAMLS2 | RAMLS3 | RAMGS0 | RAMGS1 | RAMGS2
    .cinit           : > RAMM0
    .switch          : > RAMM0
    .reset           : > RESET,                  TYPE = DSECT /* not used, */
@@ -103,7 +102,7 @@ SECTIONS
    .bss             : > RAMLS5
    .bss:output      : > RAMLS5
    .init_array      : > RAMM0
-   .const           : > RAMLS5 | RAMLS4
+   .const           : > RAMGS3
    .data            : > RAMLS5
    .sysmem          : > RAMLS5
   .bss:cio          : > RAMLS0
@@ -119,12 +118,20 @@ SECTIONS
     ramgs1 : > RAMGS1
 
    /* The following section definition are for SDFM examples */
-   Filter1_RegsFile : > RAMLS6_7
-   Filter2_RegsFile : > RAMLS6_7
-   Filter3_RegsFile : > RAMLS6_7
-   Filter4_RegsFile : > RAMLS6_7
+   Filter1_RegsFile : > RAMGS3
+   Filter2_RegsFile : > RAMGS3
+   Filter3_RegsFile : > RAMGS3
+   Filter4_RegsFile : > RAMGS3
 
     /*  Allocate IQ math areas: */
-   IQmath           : > RAMLS6_7
-   IQmathTables     : > RAMLS6_7
+   IQmath           : > RAMGS3
+   IQmathTables     : > RAMGS3
+
+   /* CLA 程序、私有数据和 CPU/CLA 共享邮箱分配到专用 LS RAM。 */
+   Cla1Prog         : > RAMLS6_7, ALIGN(8)
+   .scratchpad      : > RAMLS4
+   .bss_cla         : > RAMLS4
+   .const_cla       : > RAMLS4
+   Cla1DataRam      : > RAMLS4
+   cla_shared       : > RAMLS4
 }

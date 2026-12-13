@@ -17,10 +17,15 @@ ORDERED_OBJS += \
 "./device/f28003x_codestartbranch.obj" \
 "./user/function.obj" \
 "./user/key.obj" \
+"./user/serial_control.obj" \
+"./user/vofa.obj" \
+"./user/control_cla.obj" \
 "../28003x_generic_flash_lnk.cmd" \
 "C:/TI/C2000Ware/C2000Ware_5_02_00_00/driverlib/f28003x/driverlib/ccs/Debug/driverlib.lib" \
 $(GEN_CMDS__FLAG) \
 -lc2000ware_libraries.cmd.genlibs \
+-lcla2_math_library_datarom_fpu32_eabi.lib \
+-lF28003x_CLADATROM_Symbols_fpu32.lib \
 -llibc.a \
 
 -include ../makefile.init
@@ -146,7 +151,7 @@ all: $(OBJS) $(CMD_SRCS) $(LIB_SRCS) $(GEN_CMDS)
 three_phase_inv_codex.out: $(OBJS) $(CMD_SRCS) $(LIB_SRCS) $(GEN_CMDS)
 	@echo 'Building target: "$@"'
 	@echo 'Invoking: C2000 Linker'
-	"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/bin/cl2000" -v28 -ml -mt --cla_support=cla2 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcrc -Ooff --fp_mode=relaxed --define=DEBUG --define=_FLASH --diag_suppress=10063 --diag_warning=225 --diag_wrap=off --display_error_number --gen_func_subsections=on --abi=eabi -z -m"three_phase_inv_codex.map" --heap_size=0x100 --stack_size=0x200 --warn_sections -i"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/lib" -i"C:/TI/C2000Ware/C2000Ware_5_02_00_00" -i"C:/TI/workspace/workspace_f280039c/three_phase_inv_codex/CPU1_FLASH/syscfg" -i"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/include" --reread_libs --define=_FLASH --diag_wrap=off --display_error_number --xml_link_info="three_phase_inv_codex_linkInfo.xml" --entry_point=code_start --rom_model -o "three_phase_inv_codex.out" $(ORDERED_OBJS)
+	"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/bin/cl2000" -v28 -ml -mt --cla_support=cla2 --float_support=fpu32 --tmu_support=tmu0 --vcu_support=vcrc -O2 --fp_mode=relaxed --define=DEBUG --define=_FLASH --diag_suppress=10063 --diag_warning=225 --diag_wrap=off --display_error_number --gen_func_subsections=on --abi=eabi -z -i"C:/TI/C2000Ware/C2000Ware_5_02_00_00/libraries/math/CLAmath/c28/lib" -i"C:/TI/C2000Ware/C2000Ware_5_02_00_00/libraries/boot_rom/f28003x/rev0/rom_symbol_libs/CLADATAROMSymbols" -m"three_phase_inv_codex.map" --heap_size=0x100 --stack_size=0x200 --warn_sections -i"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/lib" -i"C:/TI/C2000Ware/C2000Ware_5_02_00_00" -i"C:/TI/workspace/workspace_f280039c/three_phase_inv_codex/CPU1_FLASH/syscfg" -i"C:/TI/ccs1281/ccs/tools/compiler/ti-cgt-c2000_22.6.1.LTS/include" --reread_libs --define=_FLASH --diag_wrap=off --display_error_number --xml_link_info="three_phase_inv_codex_linkInfo.xml" --entry_point=code_start --rom_model -o "three_phase_inv_codex.out" $(ORDERED_OBJS)
 	@echo 'Finished building target: "$@"'
 	@echo ' '
 	@$(MAKE) --no-print-directory post-build
@@ -154,8 +159,8 @@ three_phase_inv_codex.out: $(OBJS) $(CMD_SRCS) $(LIB_SRCS) $(GEN_CMDS)
 # Other Targets
 clean:
 	-$(RM) $(GEN_MISC_FILES__QUOTED)$(GEN_FILES__QUOTED)$(EXE_OUTPUTS__QUOTED)
-	-$(RM) "syscfg\board.obj" "syscfg\c2000ware_libraries.obj" "three_phase_inv_main.obj" "device\device.obj" "device\f28003x_codestartbranch.obj" "user\function.obj" "user\key.obj" 
-	-$(RM) "syscfg\board.d" "syscfg\c2000ware_libraries.d" "three_phase_inv_main.d" "device\device.d" "user\function.d" "user\key.d" 
+	-$(RM) "syscfg\board.obj" "syscfg\c2000ware_libraries.obj" "three_phase_inv_main.obj" "device\device.obj" "device\f28003x_codestartbranch.obj" "user\function.obj" "user\serial_control.obj" "user\vofa.obj" "user\control_cla.obj" "user\key.obj"
+	-$(RM) "syscfg\board.d" "syscfg\c2000ware_libraries.d" "three_phase_inv_main.d" "device\device.d" "user\function.d" "user\serial_control.d" "user\vofa.d" "user\control_cla.d" "user\key.d"
 	-$(RM) "device\f28003x_codestartbranch.d" 
 	-$(RMDIR) $(GEN_MISC_DIRS__QUOTED)
 	-@echo 'Finished clean'

@@ -13,8 +13,7 @@ MEMORY
    RAMLS3           : origin = 0x00009800, length = 0x00000800
    RAMLS4           : origin = 0x0000A000, length = 0x00000800
    RAMLS5           : origin = 0x0000A800, length = 0x00000800
-   RAMLS6           : origin = 0x0000B000, length = 0x00000800
-   RAMLS7           : origin = 0x0000B800, length = 0x00000800
+   RAMLS6_7         : origin = 0x0000B000, length = 0x00001000
 
    RAMGS0           : origin = 0x0000C000, length = 0x00001000
    RAMGS1           : origin = 0x0000D000, length = 0x00001000
@@ -90,7 +89,7 @@ MEMORY
 SECTIONS
 {
    codestart        : > BEGIN, ALIGN(8)
-   .text            : >> FLASH_BANK0_SEC2 | FLASH_BANK0_SEC3 | FLASH_BANK0_SEC4,   ALIGN(8)
+   .text            : >> FLASH_BANK0_SEC2 | FLASH_BANK0_SEC3 | FLASH_BANK0_SEC4 | FLASH_BANK0_SEC7 | FLASH_BANK0_SEC8,   ALIGN(8)
    .cinit           : > FLASH_BANK0_SEC1,  ALIGN(8)
    .switch          : > FLASH_BANK0_SEC1,  ALIGN(8)
    .reset           : > RESET,                  TYPE = DSECT /* not used, */
@@ -121,7 +120,7 @@ SECTIONS
    IQmathTables     : > FLASH_BANK0_SEC2, ALIGN(8)
 
    .TI.ramfunc      : LOAD = FLASH_BANK0_SEC1,
-                      RUN = RAMLS0,
+                      RUN = RAMLS1,
                       LOAD_START(RamfuncsLoadStart),
                       LOAD_SIZE(RamfuncsLoadSize),
                       LOAD_END(RamfuncsLoadEnd),
@@ -129,5 +128,23 @@ SECTIONS
                       RUN_SIZE(RamfuncsRunSize),
                       RUN_END(RamfuncsRunEnd),
                       ALIGN(8)
+
+   /* CLA 控制程序从 Flash 复制到 LS6/7，数据与共享邮箱位于 LS4。 */
+   Cla1Prog         : LOAD = FLASH_BANK0_SEC5,
+                      RUN = RAMLS6_7,
+                      LOAD_START(Cla1ProgLoadStart),
+                      RUN_START(Cla1ProgRunStart),
+                      LOAD_SIZE(Cla1ProgLoadSize),
+                      ALIGN(8)
+   .scratchpad      : > RAMLS4
+   .bss_cla         : > RAMLS4
+   .const_cla       : LOAD = FLASH_BANK0_SEC6,
+                      RUN = RAMLS4,
+                      LOAD_START(Cla1ConstLoadStart),
+                      RUN_START(Cla1ConstRunStart),
+                      LOAD_SIZE(Cla1ConstLoadSize),
+                      ALIGN(8)
+   Cla1DataRam      : > RAMLS4
+   cla_shared       : > RAMLS4
 
 }
