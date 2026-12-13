@@ -44,7 +44,8 @@
 uint8_t KeyNum = 0U;
 // AdcResult 保存原始 12 位码，AdcConvert 保存已经换算的工程量。
 volatile uint16_t AdcResult[10] = {0U};
-volatile float32_t AdcConvert[9] = {0.0f};
+#pragma DATA_SECTION(AdcConvert, "cla_shared")
+volatile float32_t AdcConvert[CONTROL_ADC_SAMPLE_COUNT] = {0.0f};
 static volatile uint16_t sampleSequence;
 volatile bool AdcBusFault = true;
 
@@ -128,6 +129,18 @@ __interrupt void INT_myADCB_1_ISR(void)
 
     GPIO_togglePin(TEST_GPIO);
 
+    // 先检查上一帧 CLA 是否结束，再允许 CPU 改写共享采样缓冲区。
+    if(Control_CLAIsBusy())
+    {
+        ClaTaskOverrunCount++;
+        // 保持原有保护策略：CLA 来不及处理时封锁输出。
+        Control_SetEnabled(false);
+        ADC_clearInterruptStatus(myADCB_BASE, ADC_INT_NUMBER1);
+        Interrupt_clearACKGroup(INTERRUPT_ACK_GROUP1);
+        GPIO_togglePin(TEST_GPIO);
+        return;
+    }
+
     // ADCB SOC3 的中断说明本轮 ADCB 序列已完成。
     AdcResult[0] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER0); // IA
     AdcResult[1] = ADC_readResult(ADCARESULT_BASE, ADC_SOC_NUMBER1); // IB
@@ -179,7 +192,7 @@ __interrupt void INT_myADCB_1_ISR(void)
         adcOverflow = true;
     }
     // 保护有效时才把这一帧提交给 CLA。
-    Control_SubmitSample(AdcConvert, !AdcBusFault && !adcOverflow);
+    Control_SubmitSample(!AdcBusFault && !adcOverflow);
     Interrupt_clearACKGroup(INTERRUPT_ACK_GROUP1);
     GPIO_togglePin(TEST_GPIO);
 }

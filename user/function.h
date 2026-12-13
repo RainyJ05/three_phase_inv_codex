@@ -13,6 +13,7 @@ void Control_SetMode(ControlLoopMode_t mode);
 void Control_SetVoltage(float32_t volts);
 void Control_SetCurrent(float32_t amps);
 void Control_SetEnabled(bool enable);
-void Control_SubmitSample(const volatile float32_t samples[], bool valid);
+bool Control_CLAIsBusy(void);
+void Control_SubmitSample(bool valid);
 
 #endif

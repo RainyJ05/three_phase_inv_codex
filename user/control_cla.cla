@@ -154,9 +154,10 @@ static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosT
     float32_t omega = CONTROL_TWO_PI_F * CONTROL_OUTPUT_FREQ_HZ;
 
     // 电流和电压使用同一个角度，保证两个环的坐标系一致。
-    CLA_AbcToDq(g_controlMailbox.ia, g_controlMailbox.ib, g_controlMailbox.ic,
+    // AdcConvert 与 CLA 共用同一块 LS RAM，避免再次复制采样结果。
+    CLA_AbcToDq(AdcConvert[0], AdcConvert[1], AdcConvert[2],
                 sinTheta, cosTheta, &id, &iq);
-    CLA_AbcToDq(g_controlMailbox.va, g_controlMailbox.vb, g_controlMailbox.vc,
+    CLA_AbcToDq(AdcConvert[5], AdcConvert[6], AdcConvert[7],
                 sinTheta, cosTheta, &vd, &vq);
 
     // 平衡正弦量的 d/q 幅值除以 √2，可近似得到相电流 RMS。
@@ -212,7 +213,7 @@ static void CLA_RunClosedLoop(float32_t vbus, float32_t sinTheta, float32_t cosT
 
 __interrupt void Cla1Task1(void)
 {
-    float32_t vbus = g_controlMailbox.vbus;
+    float32_t vbus = AdcConvert[8];
     float32_t sinTheta, cosTheta;
     float32_t peak;
 

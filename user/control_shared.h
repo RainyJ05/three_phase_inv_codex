@@ -13,6 +13,7 @@
 #define CONTROL_PWM_TBPRD          3000U
 #define CONTROL_MIN_VBUS_V         5.0f
 #define CONTROL_SQRT2              1.41421356237f
+#define CONTROL_ADC_SAMPLE_COUNT   9U
 #define OPEN_LOOP_MODULATION_SPWM  0U
 #define OPEN_LOOP_MODULATION_SVPWM 1U
 #ifndef OPEN_LOOP_MODULATION
@@ -34,14 +35,6 @@ typedef enum
 // CPU 与 CLA 之间通过共享 LS RAM 交换采样、参数和控制状态。
 typedef struct
 {
-    // CPU 写入的采样值。
-    float32_t ia;
-    float32_t ib;
-    float32_t ic;
-    float32_t va;
-    float32_t vb;
-    float32_t vc;
-    float32_t vbus;
     // CPU 写入的设定值和状态请求。
     float32_t voltageRefRms;
     float32_t currentCommandRms;
@@ -56,6 +49,9 @@ typedef struct
 } ControlMailbox_t;
 
 extern volatile ControlMailbox_t g_controlMailbox;
+
+// ADC 换算结果直接放在 CPU/CLA 共用 RAM，CLA 不再复制采样值。
+extern volatile float32_t AdcConvert[CONTROL_ADC_SAMPLE_COUNT];
 
 // CLA Task 1 是唯一负责运行控制算法和更新 ePWM 比较值的入口。
 __interrupt void Cla1Task1(void);

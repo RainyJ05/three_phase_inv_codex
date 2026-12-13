@@ -54,7 +54,8 @@
       读取采样值 → 换算单位 → 检查 ADC/母线状态
             │ Control_SubmitSample()
             ▼
-    共享邮箱 g_controlMailbox
+    共享采样缓冲区 AdcConvert[]
+    共享邮箱 g_controlMailbox（设定值和状态）
             │ CLA_forceTasks(CLA1_BASE, CLA_TASKFLAG_1)
             ▼
     CLA Task 1
@@ -160,9 +161,9 @@ AdcBusFault 将母线 ADC 满码或换算电压低于 5 V 视为无效。这是�
 
 ## 七、CPU 和 CLA 如何分工
 
-CPU 将采样及设定值复制到 g_controlMailbox。结构体定义在 user/control_shared.h，由 user/function.c 放入 CPU 和 CLA 都可访问的 LS RAM。
+CPU 将转换后的采样结果写入 `AdcConvert[]`，将设定值和状态请求写入 `g_controlMailbox`。`AdcConvert[]` 和邮箱都位于 CPU/CLA 共用的 LS RAM。
 
-user/function.c 在改邮箱之前，检查 CLA Task 1 是否待执行或正在运行。如果 CLA 还没有处理完上一帧，CPU 不覆盖邮箱数据，并增加 ClaTaskOverrunCount。有效帧写入后，CPU 触发 Task 1。
+ADC ISR 在写入 `AdcConvert[]` 前检查 CLA Task 1 是否待执行或正在运行。如果 CLA 还没有处理完上一帧，CPU 不改写共享采样缓冲区，并增加 `ClaTaskOverrunCount`。有效帧写入设定值后，CPU 触发 Task 1。这样 CLA 读取的就是 ADC ISR 刚刚转换完成的同一份数据。
 
 在 user/control_cla.cla 中按以下顺序阅读 CLA_RunClosedLoop()。
 
@@ -211,9 +212,9 @@ ADC 每 25 µs 触发一次，静态序列预算没有超出下一次触发。�
 
 1. 在 three_phase_inv_main.c 找到 main()，理清 Device_init()、Board_init()、Control_CLAInit() 和 EINT 的顺序。
 2. 找到 INT_myADCB_1_ISR()，对照 SOC 编号、注释和 AdcConvert[] 的单位。
-3. 找到 CLA_forceTasks()，确认 CPU 在何处提交邮箱、在哪里检查 CLA 忙状态。
+3. 找到 `Control_CLAIsBusy()` 和 `CLA_forceTasks()`，确认 CPU 在何处保护共享采样缓冲区、提交设定值和触发 CLA。
 4. 从 Cla1Task1() 进入，先看停机条件，再看 OPEN 分支和 CLA_RunClosedLoop()。
-5. 在 SerialControl_Execute() 找一条 V 4.0 命令，追踪它如何调用 Control_SetVoltage()，以及设定如何在下一次 ADC 中断复制到共享邮箱。
+5. 在 `SerialControl_Execute()` 找一条 `V 4.0` 命令，追踪它如何调用 `Control_SetVoltage()`，以及设定如何在下一次 ADC 中断复制到共享邮箱。
 6. 查看链接文件中的 Cla1Prog 和 .const_cla，理解加载位置与运行位置的区别。
 7. 修改采样时序或 SOC 后运行静态检查，对照脚本检查的 SysConfig 和生成文件。
 

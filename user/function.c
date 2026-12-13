@@ -119,11 +119,16 @@ void Control_SetEnabled(bool enable)
     if(!masked) Interrupt_enableGlobal();
 }
 
-void Control_SubmitSample(const volatile float32_t samples[], bool valid)
+bool Control_CLAIsBusy(void)
+{
+    return CLA_getPendingTaskFlag(CLA1_BASE, CLA_TASK_1) ||
+           CLA_getTaskRunStatus(CLA1_BASE, CLA_TASK_1);
+}
+
+void Control_SubmitSample(bool valid)
 {
     // 先查待执行标志，再查运行标志，覆盖任务刚刚开始的情况。
-    bool busy = CLA_getPendingTaskFlag(CLA1_BASE, CLA_TASK_1) ||
-                CLA_getTaskRunStatus(CLA1_BASE, CLA_TASK_1);
+    bool busy = Control_CLAIsBusy();
     sampleValid = valid && !busy;
     if(!sampleValid)
     {
@@ -143,14 +148,7 @@ void Control_SubmitSample(const volatile float32_t samples[], bool valid)
         EPWM_OutputEnable();
     }
 
-    // 这段复制必须在触发 CLA 前完成，避免 CLA 读到半帧数据。
-    g_controlMailbox.ia = samples[0];
-    g_controlMailbox.ib = samples[1];
-    g_controlMailbox.ic = samples[2];
-    g_controlMailbox.va = samples[5];
-    g_controlMailbox.vb = samples[6];
-    g_controlMailbox.vc = samples[7];
-    g_controlMailbox.vbus = samples[8];
+    // AdcConvert 已经在共享 RAM 中，CLA 直接读取同一帧转换结果。
     g_controlMailbox.voltageRefRms = requestedVoltage;
     g_controlMailbox.currentCommandRms = requestedCurrent;
     g_controlMailbox.mode = requestedMode;
